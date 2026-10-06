@@ -5,19 +5,19 @@
 
 namespace llm_providers {
 
-    // Адаптер для облачных API (например, Groq или OpenAI)
+    // Адаптер OpenAI-совместимого Chat Completions API, локального или облачного.
     class CloudProvider : public llm_core::IProvider {
     public:
         
-        CloudProvider(const std::string& api_key, const std::string& base_url, const std::string& endpoint, const std::string& model);
+        explicit CloudProvider(llm_core::ClientConfig config);
         ~CloudProvider() override;
 
         llm_core::Response generate(const std::vector<llm_core::Message>& prompt,
                                     const llm_core::GenerationConfig& config) override;
 
-        void stream(const std::vector<llm_core::Message>& prompt,
-                    const llm_core::GenerationConfig& config,
-                    llm_core::StreamCallback callback) override;
+        llm_core::Response stream(const std::vector<llm_core::Message>& prompt,
+                                  const llm_core::GenerationConfig& config,
+                                  llm_core::StreamCallback callback) override;
 
         std::string get_provider_name() const override;
 

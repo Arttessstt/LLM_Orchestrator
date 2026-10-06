@@ -15,9 +15,9 @@ namespace llm_orchestrator {
         llm_core::Response generate(const std::vector<llm_core::Message>& prompt,
                                     const llm_core::GenerationConfig& config) override;
 
-        void stream(const std::vector<llm_core::Message>& prompt,
-                    const llm_core::GenerationConfig& config,
-                    llm_core::StreamCallback callback) override;
+        llm_core::Response stream(const std::vector<llm_core::Message>& prompt,
+                                  const llm_core::GenerationConfig& config,
+                                  llm_core::StreamCallback callback) override;
 
         [[nodiscard]]
         std::string get_provider_name() const override { return "FallbackOrchestrator"; }
