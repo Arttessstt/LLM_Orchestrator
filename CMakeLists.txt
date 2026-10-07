@@ -26,13 +26,15 @@ add_library(llm_orchestrator STATIC
         include/IProvider.hpp
         include/CloudProvider.hpp
         include/FallbackOrchestrator.hpp
+        include/ToolRegistry.hpp
+        src/ToolRegistry.cpp
         src/CloudProvider.cpp
         src/FallbackOrchestrator.cpp)
 add_library(LLM::Orchestrator ALIAS llm_orchestrator)
 target_compile_features(llm_orchestrator PUBLIC cxx_std_20)
 target_include_directories(llm_orchestrator
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_compile_definitions(llm_orchestrator PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 target_link_libraries(llm_orchestrator PRIVATE ssl crypto)
 
@@ -58,6 +60,10 @@ if (BUILD_TESTING)
     target_include_directories(dialogue_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(dialogue_tests PRIVATE LLM::Orchestrator)
     add_test(NAME console_dialogue COMMAND dialogue_tests)
+
+    add_executable(tool_registry_tests tests/ToolRegistryTests.cpp)
+    target_link_libraries(tool_registry_tests PRIVATE LLM::Orchestrator)
+    add_test(NAME tool_registry COMMAND tool_registry_tests)
 
     add_executable(provider_tests tests/ProviderTests.cpp)
     target_include_directories(provider_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
