@@ -1,5 +1,6 @@
 #pragma once
 #include "Error.hpp"
+#include "json.hpp"
 #include <string>
 #include <vector>
 #include <optional>
@@ -17,13 +18,22 @@ namespace llm_core {
     enum class Role {
         System,
         User,
-        Assistant
+        Assistant,
+        Tool
+    };
+
+    struct ToolCall {
+        std::string id;
+        std::string name;
+        std::string arguments_json;
     };
 
     // Структура сообщения
     struct Message {
         Role role;
-        std::string content;
+        std::optional<std::string> content;
+        std::vector<ToolCall> tool_calls;
+        std::optional<std::string> tool_call_id;
     };
 
     // Настройки генерации
@@ -34,6 +44,7 @@ namespace llm_core {
         std::vector<std::string> stop_sequences;
         // Передаётся только при явном задании; поддержка зависит от сервера.
         std::optional<std::string> reasoning_effort = std::nullopt;
+        nlohmann::json tools = nlohmann::json::array();
     };
 
     // Унифицированный ответ
@@ -43,6 +54,7 @@ namespace llm_core {
         int completion_tokens = 0;
         std::string model_name;
         std::optional<Error> error;
+        std::optional<Message> assistant_message;
 
         [[nodiscard]] bool ok() const noexcept { return !error.has_value(); }
     };

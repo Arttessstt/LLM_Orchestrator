@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace llm_core {
-enum class ErrorCode { InvalidConfiguration, Network, Http, InvalidResponse, Cancelled };
+enum class ErrorCode { InvalidConfiguration, Network, Http, InvalidResponse, Cancelled, ToolRoundLimit };
 
 struct Error {
     ErrorCode code;
@@ -19,6 +19,7 @@ inline std::string_view error_code_name(ErrorCode code) noexcept {
     case ErrorCode::Http: return "http";
     case ErrorCode::InvalidResponse: return "response_format";
     case ErrorCode::Cancelled: return "cancelled";
+    case ErrorCode::ToolRoundLimit: return "tool_round_limit";
     }
     return "unknown";
 }

@@ -7,6 +7,7 @@ namespace llm_core {
     // false от callback отменяет запрос; Response.text содержит уже полученный текст,
     // в том числе при отмене или ошибке.
     using StreamCallback = std::function<bool(const std::string& chunk)>;
+    using StopCallback = std::function<bool()>;
 
     class IProvider {
     public:
@@ -23,7 +24,8 @@ namespace llm_core {
         [[nodiscard]]
         virtual Response stream(const std::vector<Message>& prompt,
                                 const GenerationConfig& config,
-                                StreamCallback callback) = 0;
+                                StreamCallback callback,
+                                StopCallback should_stop = {}) = 0;
 
         [[nodiscard]]
         virtual std::string get_provider_name() const = 0;

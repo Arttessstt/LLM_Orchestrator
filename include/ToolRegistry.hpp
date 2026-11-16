@@ -17,6 +17,13 @@
 
 namespace llm_tools {
 
+namespace detail {
+class ArgumentParseError : public std::invalid_argument {
+public:
+    using std::invalid_argument::invalid_argument;
+};
+} // namespace detail
+
 using Json = nlohmann::json;
 
 // Specialize custom structures with a static fields() tuple of field(name, description, member) descriptors.
@@ -273,12 +280,22 @@ public:
         auto function = std::decay_t<Callable>(std::forward<Callable>(callable));
         using Result = std::invoke_result_t<decltype(function)&, Arguments&>;
         Invoker invoker = [descriptors = std::move(descriptors), function = std::move(function)](const Json& input) mutable -> Json {
-            Arguments arguments = detail::parse_object<Arguments>(input, descriptors, "$" );
-            if constexpr (std::is_void_v<Result>) {
-                std::invoke(function, arguments);
-                return nullptr;
-            } else {
-                return detail::to_json_value(std::invoke(function, arguments));
+            Arguments arguments = [&] {
+                try {
+                    return detail::parse_object<Arguments>(input, descriptors, "$");
+                } catch (const std::invalid_argument& error) {
+                    throw detail::ArgumentParseError(error.what());
+                }
+            }();
+            try {
+                if constexpr (std::is_void_v<Result>) {
+                    std::invoke(function, arguments);
+                    return nullptr;
+                } else {
+                    return detail::to_json_value(std::invoke(function, arguments));
+                }
+            } catch (const detail::ArgumentParseError& error) {
+                throw std::invalid_argument(error.what());
             }
         };
         add_definition(std::move(name), std::move(description), std::move(parameters), std::move(invoker));
@@ -286,6 +303,12 @@ public:
 
     [[nodiscard]] Json definitions() const;
     [[nodiscard]] Json invoke(std::string_view name, const Json& arguments) const;
+    struct ToolInvocationResult {
+        std::string content;
+        bool execution_failed = false;
+    };
+    [[nodiscard]] ToolInvocationResult invoke_for_model(std::string_view name,
+                                                        std::string_view arguments_json) const;
     [[nodiscard]] std::size_t size() const noexcept { return definitions_.size(); }
 
 private:

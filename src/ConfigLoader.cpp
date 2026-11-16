@@ -63,7 +63,7 @@ ConfigLoadResult load_config(std::istream& input) {
 }
 ConfigLoadResult load_config_file(const std::filesystem::path& path) {
     std::ifstream input(path);
-    if (!input) return failure("Не удалось открыть .env. Передайте путь первым аргументом программы.");
+    if (!input) return failure("Не удалось открыть .env. Укажите путь к файлу конфигурации в командной строке.");
     return load_config(input);
 }
 } // namespace llm_console
