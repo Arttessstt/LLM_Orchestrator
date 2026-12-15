@@ -15,3 +15,7 @@ build/
 # Конфиденциальные данные (ключи API)
 .env
 config.local.json
+
+# Локальные материалы
+/docs/
+/.codex/

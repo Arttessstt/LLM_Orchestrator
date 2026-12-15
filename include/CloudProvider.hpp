@@ -1,29 +1,29 @@
 #pragma once
-#include "IProvider.hpp"
+#include "Types.hpp"
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+
+namespace llm_core {
+using StreamCallback = std::function<void(const std::string& chunk)>;
+}
 
 namespace llm_providers {
 
     std::optional<llm_core::Error> validate_client_config(const llm_core::ClientConfig& config);
 
     // Адаптер OpenAI-совместимого Chat Completions API, локального или облачного.
-    class CloudProvider : public llm_core::IProvider {
+    class CloudProvider {
     public:
         
         explicit CloudProvider(llm_core::ClientConfig config);
-        ~CloudProvider() override;
+        ~CloudProvider();
 
-        llm_core::Response generate(const std::vector<llm_core::Message>& prompt,
-                                    const llm_core::GenerationConfig& config) override;
+        llm_core::Response generate(const std::vector<llm_core::Message>& prompt);
 
         llm_core::Response stream(const std::vector<llm_core::Message>& prompt,
-                                  const llm_core::GenerationConfig& config,
-                                  llm_core::StreamCallback callback,
-                                  llm_core::StopCallback should_stop = {}) override;
-
-        std::string get_provider_name() const override;
+                                  llm_core::StreamCallback callback);
 
     private:
         struct Impl; // Предварительное объявление

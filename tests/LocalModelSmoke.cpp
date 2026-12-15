@@ -79,15 +79,12 @@ int main(int argc, char* argv[]) {
 
     const llm_core::ClientConfig config{"", options->base_url, options->model};
     llm_providers::CloudProvider provider(config);
-    llm_core::GenerationConfig generation;
-    generation.temperature = 0.0f;
-    generation.max_tokens = 256;
     const std::vector<Message> first_prompt{{Role::User, "Ответь одним коротким предложением по-русски: что делает библиотечный smoke-тест?"}};
-    const auto first = provider.generate(first_prompt, generation);
+    const auto first = provider.generate(first_prompt);
 
     int failures = 0;
     failures += run_case("generate", [&] {
-        if (!first.ok() || first.text.empty() || !first.assistant_message) {
+        if (!first.ok() || first.text.empty()) {
             print_failure("generate", first);
             return false;
         }
@@ -96,11 +93,8 @@ int main(int argc, char* argv[]) {
 
     failures += run_case("stream", [&] {
         std::string collected;
-        const auto response = provider.stream(first_prompt, generation, [&](const std::string& fragment) {
-            collected += fragment;
-            return true;
-        });
-        if (!response.ok() || !response.assistant_message || collected.empty() || collected != response.text) {
+        const auto response = provider.stream(first_prompt, [&](const std::string& fragment) { collected += fragment; });
+        if (!response.ok() || collected.empty() || collected != response.text) {
             print_failure("stream", response);
             return false;
         }
@@ -108,45 +102,16 @@ int main(int argc, char* argv[]) {
     });
 
     failures += run_case("two_turn_history", [&] {
-        if (!first.ok() || first.text.empty() || !first.assistant_message) {
+        if (!first.ok() || first.text.empty()) {
             print_failure("two_turn_history", first);
             return false;
         }
         auto second_prompt = first_prompt;
-        second_prompt.push_back(*first.assistant_message);
+        second_prompt.push_back({Role::Assistant, first.text});
         second_prompt.push_back({Role::User, "Коротко поясни предыдущий ответ другими словами."});
-        const auto response = provider.generate(second_prompt, generation);
-        if (!response.ok() || response.text.empty() || !response.assistant_message) {
+        const auto response = provider.generate(second_prompt);
+        if (!response.ok() || response.text.empty()) {
             print_failure("two_turn_history", response);
-            return false;
-        }
-        return true;
-    });
-
-    failures += run_case("cancel_before_request", [&] {
-        const auto response = provider.stream(first_prompt, generation, [](const std::string&) { return true; },
-                                              [] { return true; });
-        if (!response.error || response.error->code != ErrorCode::Cancelled || !response.text.empty()) {
-            print_failure("cancel_before_request", response);
-            return false;
-        }
-        return true;
-    });
-
-    failures += run_case("cancel_after_first_fragment", [&] {
-        std::string collected;
-        bool received = false;
-        const auto response = provider.stream(first_prompt, generation, [&](const std::string& fragment) {
-            if (!fragment.empty()) {
-                received = true;
-                collected += fragment;
-                return false;
-            }
-            return true;
-        });
-        if (!received || !response.error || response.error->code != ErrorCode::Cancelled ||
-            collected.empty() || response.text != collected) {
-            print_failure("cancel_after_first_fragment", response);
             return false;
         }
         return true;
@@ -155,7 +120,7 @@ int main(int argc, char* argv[]) {
     failures += run_case("network_error", [&] {
         const auto missing = std::string("http://127.0.0.1:") + std::to_string(options->closed_port) + "/v1";
         llm_providers::CloudProvider unavailable({"", missing, options->model});
-        const auto response = unavailable.generate(first_prompt, generation);
+        const auto response = unavailable.generate(first_prompt);
         if (!response.error || response.error->code != ErrorCode::Network) {
             print_failure("network_error", response);
             return false;
@@ -165,7 +130,7 @@ int main(int argc, char* argv[]) {
 
     failures += run_case("http_error", [&] {
         llm_providers::CloudProvider bad_route({"", options->base_url + "/t09-missing-route", options->model});
-        const auto response = bad_route.generate(first_prompt, generation);
+        const auto response = bad_route.generate(first_prompt);
         if (!response.error || response.error->code != ErrorCode::Http ||
             response.error->http_status != std::optional<int>{404}) {
             print_failure("http_error", response);

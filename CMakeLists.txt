@@ -24,15 +24,11 @@ FetchContent_MakeAvailable(libressl)
 add_library(llm_orchestrator STATIC
         include/Error.hpp
         include/Types.hpp
-        include/IProvider.hpp
+        include/ConfigLoader.hpp
         include/CloudProvider.hpp
-        include/FallbackOrchestrator.hpp
-        include/ToolRegistry.hpp
-        src/ToolRegistry.cpp
-        src/ToolLoop.cpp
+        src/ConfigLoader.cpp
         src/CloudProvider.cpp
-        src/ProviderRouter.cpp
-        src/FallbackOrchestrator.cpp)
+        )
 add_library(LLM::Orchestrator ALIAS llm_orchestrator)
 target_compile_features(llm_orchestrator PUBLIC cxx_std_20)
 target_include_directories(llm_orchestrator
@@ -42,9 +38,8 @@ target_compile_definitions(llm_orchestrator PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
 target_link_libraries(llm_orchestrator PRIVATE ssl crypto)
 
 # Демонстрационная программа использует библиотеку через её публичную цель.
-add_executable(LLM_Orchestrator src/main.cpp src/ConfigLoader.cpp src/ConfigLoader.hpp
-        src/Dialogue.cpp src/Dialogue.hpp src/ProfileConfig.cpp src/ProfileConfig.hpp
-        src/OrderCalculation.cpp src/OrderCalculation.hpp)
+add_executable(LLM_Orchestrator src/main.cpp
+        src/Dialogue.cpp src/Dialogue.hpp)
 target_link_libraries(LLM_Orchestrator PRIVATE LLM::Orchestrator)
 
 # Ручная проверка с локальной моделью; обычная сборка и CTest не запускают сеть.
@@ -68,34 +63,18 @@ endif()
 
 include(CTest)
 if (BUILD_TESTING)
-    add_executable(config_tests tests/ConfigTests.cpp src/ConfigLoader.cpp)
-    target_include_directories(config_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_executable(config_tests tests/ConfigTests.cpp)
     target_link_libraries(config_tests PRIVATE LLM::Orchestrator)
     add_test(NAME config_loading COMMAND config_tests "${CMAKE_CURRENT_SOURCE_DIR}/.env.example")
 
-    add_executable(dialogue_tests tests/DialogueTests.cpp src/Dialogue.cpp src/ProfileConfig.cpp)
+    add_executable(dialogue_tests tests/DialogueTests.cpp src/Dialogue.cpp)
     target_include_directories(dialogue_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_include_directories(dialogue_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
     target_compile_definitions(dialogue_tests PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT)
     target_link_libraries(dialogue_tests PRIVATE LLM::Orchestrator ssl crypto)
     if (WIN32)
         target_compile_definitions(dialogue_tests PRIVATE _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     endif()
     add_test(NAME console_dialogue COMMAND dialogue_tests)
-
-    add_executable(tool_registry_tests tests/ToolRegistryTests.cpp)
-    target_link_libraries(tool_registry_tests PRIVATE LLM::Orchestrator)
-    add_test(NAME tool_registry COMMAND tool_registry_tests)
-
-    add_executable(tool_loop_tests tests/ToolLoopTests.cpp)
-    target_link_libraries(tool_loop_tests PRIVATE LLM::Orchestrator)
-    add_test(NAME tool_loop COMMAND tool_loop_tests)
-
-    add_executable(order_calculation_tests tests/OrderCalculationTests.cpp src/OrderCalculation.cpp
-            src/Dialogue.cpp src/Dialogue.hpp src/ProfileConfig.cpp)
-    target_include_directories(order_calculation_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(order_calculation_tests PRIVATE LLM::Orchestrator)
-    add_test(NAME order_calculation COMMAND order_calculation_tests)
 
     add_executable(provider_tests tests/ProviderTests.cpp)
     target_include_directories(provider_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
@@ -105,17 +84,9 @@ if (BUILD_TESTING)
     if (WIN32)
         target_compile_definitions(provider_tests PRIVATE _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     endif()
-    foreach(group wire protocol network stream legacy)
+    foreach(group wire protocol network stream)
         add_test(NAME provider_${group} COMMAND provider_tests ${group})
         set_tests_properties(provider_${group} PROPERTIES TIMEOUT 30)
     endforeach()
 
-    add_executable(provider_router_tests tests/ProviderRouterTests.cpp)
-    target_link_libraries(provider_router_tests PRIVATE LLM::Orchestrator)
-    add_test(NAME provider_router COMMAND provider_router_tests)
-
-    add_executable(profile_config_tests tests/ProfileConfigTests.cpp src/ProfileConfig.cpp)
-    target_include_directories(profile_config_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(profile_config_tests PRIVATE LLM::Orchestrator)
-    add_test(NAME profile_config COMMAND profile_config_tests)
 endif()

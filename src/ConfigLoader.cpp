@@ -1,10 +1,11 @@
 #include "ConfigLoader.hpp"
 #include <cctype>
 #include <fstream>
+#include <istream>
 #include <string>
 #include <utility>
 
-namespace llm_console {
+namespace llm_core {
 namespace {
 std::string trim(std::string value) {
     const auto first = value.find_first_not_of(" \t\r\n");
@@ -13,11 +14,9 @@ std::string trim(std::string value) {
 }
 ConfigLoadResult failure(std::string message) {
     ConfigLoadResult result;
-    result.error = llm_core::Error{llm_core::ErrorCode::InvalidConfiguration, std::move(message), std::nullopt};
+    result.error = Error{ErrorCode::InvalidConfiguration, std::move(message), std::nullopt};
     return result;
 }
-} // namespace
-
 ConfigLoadResult load_config(std::istream& input) {
     ConfigLoadResult result;
     std::string line;
@@ -48,22 +47,21 @@ ConfigLoadResult load_config(std::istream& input) {
             }
         }
         // Неизвестные ключи допускаются; повторное присваивание использует последнее значение.
-        if (key == "API_KEY") result.config.client.api_key = std::move(value);
-        else if (key == "BASE_URL") result.config.client.base_url = std::move(value);
-        else if (key == "MODEL_NAME") result.config.client.model_name = std::move(value);
-        else if (key == "REASONING_EFFORT") {
-            result.config.generation.reasoning_effort = value.empty() ? std::nullopt : std::optional<std::string>{std::move(value)};
-        }
+        if (key == "API_KEY") result.config.api_key = std::move(value);
+        else if (key == "BASE_URL") result.config.base_url = std::move(value);
+        else if (key == "MODEL_NAME") result.config.model_name = std::move(value);
     }
     if (input.bad() || (input.fail() && !input.eof())) return failure("Не удалось прочитать .env полностью.");
-    if (result.config.client.base_url.empty() || result.config.client.model_name.empty()) {
+    if (result.config.base_url.empty() || result.config.model_name.empty()) {
         return failure("В .env нужны непустые BASE_URL и MODEL_NAME; API_KEY для локального сервера необязателен.");
     }
     return result;
 }
+} // namespace
+
 ConfigLoadResult load_config_file(const std::filesystem::path& path) {
     std::ifstream input(path);
-    if (!input) return failure("Не удалось открыть .env. Укажите путь к файлу конфигурации в командной строке.");
+    if (!input) return failure("Не удалось открыть файл конфигурации.");
     return load_config(input);
 }
-} // namespace llm_console
+} // namespace llm_core
