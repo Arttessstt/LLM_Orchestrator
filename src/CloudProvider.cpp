@@ -3,6 +3,7 @@
 #include "json.hpp"
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <regex>
 #include <string_view>
@@ -20,6 +21,26 @@ llm_core::Response failure(llm_core::ErrorCode code, std::string message,
 }
 
 struct Endpoint { std::string origin; std::string path; };
+
+httplib::Client make_client(const std::string& origin) {
+    httplib::Client client(origin);
+#ifdef __linux__
+    if (client.is_valid() && origin.starts_with("https://")) {
+        // Встроенный LibreSSL может искать сертификаты под /usr/local.
+        for (const auto* bundle : {"/etc/ssl/certs/ca-certificates.crt",
+                                   "/etc/pki/tls/certs/ca-bundle.crt",
+                                   "/etc/ssl/cert.pem"}) {
+            std::error_code error;
+            if (std::filesystem::is_regular_file(bundle, error)) {
+                client.set_ca_cert_path(bundle);
+                client.enable_system_ca(true);
+                break;
+            }
+        }
+    }
+#endif
+    return client;
+}
 
 std::optional<Endpoint> parse_endpoint(const std::string& url) {
     // BASE_URL — префикс API, без query/fragment или встроенных credentials.
@@ -206,7 +227,7 @@ llm_core::Response CloudProvider::generate(const std::vector<llm_core::Message>&
     if (const auto error = build_request_body(connection, prompt, false, body)) {
         llm_core::Response response; response.error = *error; return response;
     }
-    httplib::Client client(endpoint->origin);
+    auto client = make_client(endpoint->origin);
     if (!client.is_valid()) return failure(ErrorCode::InvalidConfiguration, "Не удалось создать HTTP-клиент для BASE_URL.");
     if (!connection.api_key.empty()) client.set_bearer_token_auth(connection.api_key);
     const auto result = client.Post(endpoint->path, body, "application/json");
@@ -267,7 +288,7 @@ llm_core::Response CloudProvider::stream(const std::vector<llm_core::Message>& p
     if (const auto error = build_request_body(connection, prompt, true, body)) {
         llm_core::Response response; response.error = *error; return response;
     }
-    httplib::Client client(endpoint->origin);
+    auto client = make_client(endpoint->origin);
     if (!client.is_valid()) return failure(ErrorCode::InvalidConfiguration, "Не удалось создать HTTP-клиент для BASE_URL.");
     httplib::Headers headers{{"Accept", "text/event-stream"}};
     if (!connection.api_key.empty()) headers.emplace("Authorization", "Bearer " + connection.api_key);
